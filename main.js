@@ -2,6 +2,7 @@ var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
 var __export = (target, all) => {
   for (var name in all)
     __defProp(target, name, { get: all[name], enumerable: true });
@@ -15,6 +16,7 @@ var __copyProps = (to, from, except, desc) => {
   return to;
 };
 var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
 
 // src/main.ts
 var main_exports = {};
@@ -291,12 +293,13 @@ var LOGIN_PAGE_URL = "https://mubu.com/login";
 var SESSION_PARTITION = "persist:mubu-sync";
 var JWT_COOKIE_NAME = "Jwt-Token";
 async function clearMubuLoginSession() {
+  if (!import_obsidian2.Platform.isDesktopApp) return;
   const session = resolveSession();
   if (!session) return;
   await clearMubuSessionData(session);
 }
 async function loginToMubu(verifyToken) {
-  if (!import_obsidian2.Platform.isDesktop) {
+  if (!import_obsidian2.Platform.isDesktopApp) {
     throw new Error("\u5E55\u5E03\u81EA\u52A8\u767B\u5F55\u76EE\u524D\u4EC5\u652F\u6301 Obsidian \u684C\u9762\u7248");
   }
   const BrowserWindow = resolveBrowserWindow();
@@ -463,8 +466,338 @@ function resolveSession() {
   }
 }
 
+// node_modules/@noble/hashes/utils.js
+function isBytes(a) {
+  return a instanceof Uint8Array || ArrayBuffer.isView(a) && a.constructor.name === "Uint8Array";
+}
+function abytes(value, length, title = "") {
+  const bytes = isBytes(value);
+  const len = value?.length;
+  const needsLen = length !== void 0;
+  if (!bytes || needsLen && len !== length) {
+    const prefix = title && `"${title}" `;
+    const ofLen = needsLen ? ` of length ${length}` : "";
+    const got = bytes ? `length=${len}` : `type=${typeof value}`;
+    throw new Error(prefix + "expected Uint8Array" + ofLen + ", got " + got);
+  }
+  return value;
+}
+function aexists(instance, checkFinished = true) {
+  if (instance.destroyed)
+    throw new Error("Hash instance has been destroyed");
+  if (checkFinished && instance.finished)
+    throw new Error("Hash#digest() has already been called");
+}
+function aoutput(out, instance) {
+  abytes(out, void 0, "digestInto() output");
+  const min = instance.outputLen;
+  if (out.length < min) {
+    throw new Error('"digestInto() output" expected to be of length >=' + min);
+  }
+}
+function clean(...arrays) {
+  for (let i = 0; i < arrays.length; i++) {
+    arrays[i].fill(0);
+  }
+}
+function createView(arr) {
+  return new DataView(arr.buffer, arr.byteOffset, arr.byteLength);
+}
+function rotr(word, shift) {
+  return word << 32 - shift | word >>> shift;
+}
+var hasHexBuiltin = /* @__PURE__ */ (() => (
+  // @ts-ignore
+  typeof Uint8Array.from([]).toHex === "function" && typeof Uint8Array.fromHex === "function"
+))();
+var hexes = /* @__PURE__ */ Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, "0"));
+function bytesToHex(bytes) {
+  abytes(bytes);
+  if (hasHexBuiltin)
+    return bytes.toHex();
+  let hex = "";
+  for (let i = 0; i < bytes.length; i++) {
+    hex += hexes[bytes[i]];
+  }
+  return hex;
+}
+function createHasher(hashCons, info = {}) {
+  const hashC = (msg, opts) => hashCons(opts).update(msg).digest();
+  const tmp = hashCons(void 0);
+  hashC.outputLen = tmp.outputLen;
+  hashC.blockLen = tmp.blockLen;
+  hashC.create = (opts) => hashCons(opts);
+  Object.assign(hashC, info);
+  return Object.freeze(hashC);
+}
+var oidNist = (suffix) => ({
+  oid: Uint8Array.from([6, 9, 96, 134, 72, 1, 101, 3, 4, 2, suffix])
+});
+
+// node_modules/@noble/hashes/_md.js
+function Chi(a, b, c) {
+  return a & b ^ ~a & c;
+}
+function Maj(a, b, c) {
+  return a & b ^ a & c ^ b & c;
+}
+var HashMD = class {
+  constructor(blockLen, outputLen, padOffset, isLE) {
+    __publicField(this, "blockLen");
+    __publicField(this, "outputLen");
+    __publicField(this, "padOffset");
+    __publicField(this, "isLE");
+    // For partial updates less than block size
+    __publicField(this, "buffer");
+    __publicField(this, "view");
+    __publicField(this, "finished", false);
+    __publicField(this, "length", 0);
+    __publicField(this, "pos", 0);
+    __publicField(this, "destroyed", false);
+    this.blockLen = blockLen;
+    this.outputLen = outputLen;
+    this.padOffset = padOffset;
+    this.isLE = isLE;
+    this.buffer = new Uint8Array(blockLen);
+    this.view = createView(this.buffer);
+  }
+  update(data) {
+    aexists(this);
+    abytes(data);
+    const { view, buffer, blockLen } = this;
+    const len = data.length;
+    for (let pos = 0; pos < len; ) {
+      const take = Math.min(blockLen - this.pos, len - pos);
+      if (take === blockLen) {
+        const dataView = createView(data);
+        for (; blockLen <= len - pos; pos += blockLen)
+          this.process(dataView, pos);
+        continue;
+      }
+      buffer.set(data.subarray(pos, pos + take), this.pos);
+      this.pos += take;
+      pos += take;
+      if (this.pos === blockLen) {
+        this.process(view, 0);
+        this.pos = 0;
+      }
+    }
+    this.length += data.length;
+    this.roundClean();
+    return this;
+  }
+  digestInto(out) {
+    aexists(this);
+    aoutput(out, this);
+    this.finished = true;
+    const { buffer, view, blockLen, isLE } = this;
+    let { pos } = this;
+    buffer[pos++] = 128;
+    clean(this.buffer.subarray(pos));
+    if (this.padOffset > blockLen - pos) {
+      this.process(view, 0);
+      pos = 0;
+    }
+    for (let i = pos; i < blockLen; i++)
+      buffer[i] = 0;
+    view.setBigUint64(blockLen - 8, BigInt(this.length * 8), isLE);
+    this.process(view, 0);
+    const oview = createView(out);
+    const len = this.outputLen;
+    if (len % 4)
+      throw new Error("_sha2: outputLen must be aligned to 32bit");
+    const outLen = len / 4;
+    const state = this.get();
+    if (outLen > state.length)
+      throw new Error("_sha2: outputLen bigger than state");
+    for (let i = 0; i < outLen; i++)
+      oview.setUint32(4 * i, state[i], isLE);
+  }
+  digest() {
+    const { buffer, outputLen } = this;
+    this.digestInto(buffer);
+    const res = buffer.slice(0, outputLen);
+    this.destroy();
+    return res;
+  }
+  _cloneInto(to) {
+    to || (to = new this.constructor());
+    to.set(...this.get());
+    const { blockLen, buffer, length, finished, destroyed, pos } = this;
+    to.destroyed = destroyed;
+    to.finished = finished;
+    to.length = length;
+    to.pos = pos;
+    if (length % blockLen)
+      to.buffer.set(buffer);
+    return to;
+  }
+  clone() {
+    return this._cloneInto();
+  }
+};
+var SHA256_IV = /* @__PURE__ */ Uint32Array.from([
+  1779033703,
+  3144134277,
+  1013904242,
+  2773480762,
+  1359893119,
+  2600822924,
+  528734635,
+  1541459225
+]);
+
+// node_modules/@noble/hashes/sha2.js
+var SHA256_K = /* @__PURE__ */ Uint32Array.from([
+  1116352408,
+  1899447441,
+  3049323471,
+  3921009573,
+  961987163,
+  1508970993,
+  2453635748,
+  2870763221,
+  3624381080,
+  310598401,
+  607225278,
+  1426881987,
+  1925078388,
+  2162078206,
+  2614888103,
+  3248222580,
+  3835390401,
+  4022224774,
+  264347078,
+  604807628,
+  770255983,
+  1249150122,
+  1555081692,
+  1996064986,
+  2554220882,
+  2821834349,
+  2952996808,
+  3210313671,
+  3336571891,
+  3584528711,
+  113926993,
+  338241895,
+  666307205,
+  773529912,
+  1294757372,
+  1396182291,
+  1695183700,
+  1986661051,
+  2177026350,
+  2456956037,
+  2730485921,
+  2820302411,
+  3259730800,
+  3345764771,
+  3516065817,
+  3600352804,
+  4094571909,
+  275423344,
+  430227734,
+  506948616,
+  659060556,
+  883997877,
+  958139571,
+  1322822218,
+  1537002063,
+  1747873779,
+  1955562222,
+  2024104815,
+  2227730452,
+  2361852424,
+  2428436474,
+  2756734187,
+  3204031479,
+  3329325298
+]);
+var SHA256_W = /* @__PURE__ */ new Uint32Array(64);
+var SHA2_32B = class extends HashMD {
+  constructor(outputLen) {
+    super(64, outputLen, 8, false);
+  }
+  get() {
+    const { A, B, C, D, E, F, G, H } = this;
+    return [A, B, C, D, E, F, G, H];
+  }
+  // prettier-ignore
+  set(A, B, C, D, E, F, G, H) {
+    this.A = A | 0;
+    this.B = B | 0;
+    this.C = C | 0;
+    this.D = D | 0;
+    this.E = E | 0;
+    this.F = F | 0;
+    this.G = G | 0;
+    this.H = H | 0;
+  }
+  process(view, offset) {
+    for (let i = 0; i < 16; i++, offset += 4)
+      SHA256_W[i] = view.getUint32(offset, false);
+    for (let i = 16; i < 64; i++) {
+      const W15 = SHA256_W[i - 15];
+      const W2 = SHA256_W[i - 2];
+      const s0 = rotr(W15, 7) ^ rotr(W15, 18) ^ W15 >>> 3;
+      const s1 = rotr(W2, 17) ^ rotr(W2, 19) ^ W2 >>> 10;
+      SHA256_W[i] = s1 + SHA256_W[i - 7] + s0 + SHA256_W[i - 16] | 0;
+    }
+    let { A, B, C, D, E, F, G, H } = this;
+    for (let i = 0; i < 64; i++) {
+      const sigma1 = rotr(E, 6) ^ rotr(E, 11) ^ rotr(E, 25);
+      const T1 = H + sigma1 + Chi(E, F, G) + SHA256_K[i] + SHA256_W[i] | 0;
+      const sigma0 = rotr(A, 2) ^ rotr(A, 13) ^ rotr(A, 22);
+      const T2 = sigma0 + Maj(A, B, C) | 0;
+      H = G;
+      G = F;
+      F = E;
+      E = D + T1 | 0;
+      D = C;
+      C = B;
+      B = A;
+      A = T1 + T2 | 0;
+    }
+    A = A + this.A | 0;
+    B = B + this.B | 0;
+    C = C + this.C | 0;
+    D = D + this.D | 0;
+    E = E + this.E | 0;
+    F = F + this.F | 0;
+    G = G + this.G | 0;
+    H = H + this.H | 0;
+    this.set(A, B, C, D, E, F, G, H);
+  }
+  roundClean() {
+    clean(SHA256_W);
+  }
+  destroy() {
+    this.set(0, 0, 0, 0, 0, 0, 0, 0);
+    clean(this.buffer);
+  }
+};
+var _SHA256 = class extends SHA2_32B {
+  constructor() {
+    super(32);
+    // We cannot use array here since array allows indexing by variable
+    // which means optimizer/compiler cannot use registers.
+    __publicField(this, "A", SHA256_IV[0] | 0);
+    __publicField(this, "B", SHA256_IV[1] | 0);
+    __publicField(this, "C", SHA256_IV[2] | 0);
+    __publicField(this, "D", SHA256_IV[3] | 0);
+    __publicField(this, "E", SHA256_IV[4] | 0);
+    __publicField(this, "F", SHA256_IV[5] | 0);
+    __publicField(this, "G", SHA256_IV[6] | 0);
+    __publicField(this, "H", SHA256_IV[7] | 0);
+  }
+};
+var sha256 = /* @__PURE__ */ createHasher(
+  () => new _SHA256(),
+  /* @__PURE__ */ oidNist(1)
+);
+
 // src/sync-engine.ts
-var import_crypto = require("crypto");
 var import_obsidian3 = require("obsidian");
 
 // src/markdown.ts
@@ -877,7 +1210,7 @@ function withIdSuffix(path, documentId) {
   return path.replace(/\.md$/i, `~${suffix}.md`);
 }
 function hashDefinition(definition) {
-  return (0, import_crypto.createHash)("sha256").update(JSON.stringify(definition)).digest("hex");
+  return bytesToHex(sha256(new TextEncoder().encode(JSON.stringify(definition))));
 }
 function normalizeSyncRoot(value) {
   const path = value.split("/").filter(Boolean).map((part) => sanitizePathPart(part)).join("/");
@@ -933,11 +1266,13 @@ var MubuSyncPlugin = class extends import_obsidian4.Plugin {
       name: "\u7ACB\u5373\u540C\u6B65\u5E55\u5E03",
       callback: () => void this.runSync()
     });
-    this.addCommand({
-      id: "login",
-      name: "\u767B\u5F55\u5E55\u5E03",
-      callback: () => void this.login()
-    });
+    if (import_obsidian4.Platform.isDesktopApp) {
+      this.addCommand({
+        id: "login",
+        name: "\u767B\u5F55\u5E55\u5E03",
+        callback: () => void this.login()
+      });
+    }
     this.addCommand({
       id: "force-resync",
       name: "\u91CD\u65B0\u540C\u6B65\u6240\u6709\u5E55\u5E03\u6587\u6863",
@@ -981,7 +1316,7 @@ var MubuSyncPlugin = class extends import_obsidian4.Plugin {
     }
     const jwtToken = this.getJwtToken();
     if (!jwtToken) {
-      new import_obsidian4.Notice("\u8BF7\u5148\u5728 Mubu Sync \u8BBE\u7F6E\u4E2D\u767B\u5F55\u5E55\u5E03");
+      new import_obsidian4.Notice(import_obsidian4.Platform.isDesktopApp ? "\u8BF7\u5148\u5728 Mubu Sync \u8BBE\u7F6E\u4E2D\u767B\u5F55\u5E55\u5E03" : "\u8BF7\u5148\u5728 Mubu Sync \u8BBE\u7F6E\u4E2D\u4FDD\u5B58\u5E55\u5E03 Jwt-Token");
       return;
     }
     this.syncing = true;
@@ -998,7 +1333,7 @@ var MubuSyncPlugin = class extends import_obsidian4.Plugin {
     } catch (error) {
       console.error("[Mubu Sync] Sync failed", error);
       if (error instanceof MubuApiError && error.isAuthenticationError) {
-        new import_obsidian4.Notice("\u5E55\u5E03\u767B\u5F55\u5DF2\u5931\u6548\uFF0C\u8BF7\u5728\u63D2\u4EF6\u8BBE\u7F6E\u4E2D\u91CD\u65B0\u767B\u5F55", 8e3);
+        new import_obsidian4.Notice(import_obsidian4.Platform.isDesktopApp ? "\u5E55\u5E03\u767B\u5F55\u5DF2\u5931\u6548\uFF0C\u8BF7\u5728\u63D2\u4EF6\u8BBE\u7F6E\u4E2D\u91CD\u65B0\u767B\u5F55" : "\u5E55\u5E03\u767B\u5F55\u5DF2\u5931\u6548\uFF0C\u8BF7\u5728\u63D2\u4EF6\u8BBE\u7F6E\u4E2D\u66F4\u65B0\u624B\u52A8 Token", 8e3);
       } else {
         new import_obsidian4.Notice(`\u5E55\u5E03\u540C\u6B65\u5931\u8D25\uFF1A${errorMessage2(error)}`, 8e3);
       }
@@ -1088,11 +1423,11 @@ var MubuSyncSettingTab = class extends import_obsidian4.PluginSettingTab {
       cls: `mubu-sync-login-status ${connected ? "is-connected" : "is-disconnected"}`,
       text: connected ? "\u25CF \u5DF2\u4FDD\u5B58\u5E55\u5E03\u767B\u5F55\u51ED\u8BC1" : "\u25CB \u5C1A\u672A\u767B\u5F55\u5E55\u5E03"
     });
-    if (import_obsidian4.Platform.isDesktop) {
+    if (import_obsidian4.Platform.isDesktopApp) {
       new import_obsidian4.Setting(containerEl).setName("\u767B\u5F55\u5E55\u5E03").setDesc("\u6253\u5F00\u72EC\u7ACB\u7684\u5E55\u5E03\u767B\u5F55\u7A97\u53E3\uFF0C\u767B\u5F55\u6210\u529F\u540E\u81EA\u52A8\u83B7\u53D6\u51ED\u8BC1").addButton((button) => button.setButtonText(connected ? "\u91CD\u65B0\u767B\u5F55" : "\u767B\u5F55").setCta().onClick(() => void this.plugin.login()));
     }
     let manualTokenDraft = "";
-    new import_obsidian4.Setting(containerEl).setName("\u624B\u52A8 Token").setDesc("\u81EA\u52A8\u767B\u5F55\u4E0D\u53EF\u7528\u65F6\uFF0C\u53EF\u624B\u52A8\u586B\u5199 Jwt-Token\uFF1B\u51ED\u8BC1\u7531 Obsidian SecretStorage \u4FDD\u5B58").addText((text) => {
+    new import_obsidian4.Setting(containerEl).setName("\u624B\u52A8 Token").setDesc(import_obsidian4.Platform.isDesktopApp ? "\u81EA\u52A8\u767B\u5F55\u4E0D\u53EF\u7528\u65F6\uFF0C\u53EF\u624B\u52A8\u586B\u5199 Jwt-Token\uFF1B\u51ED\u8BC1\u7531 Obsidian SecretStorage \u4FDD\u5B58" : "\u7C98\u8D34\u4F60\u81EA\u5DF1\u7684\u5E55\u5E03 Jwt-Token\uFF0C\u70B9\u300C\u4FDD\u5B58\u300D\u540E\u53EF\u70B9\u300C\u9A8C\u8BC1\u300D\uFF0C\u518D\u70B9\u300C\u7ACB\u5373\u540C\u6B65\u300D\u3002\u51ED\u8BC1\u4FDD\u5B58\u5728\u672C\u673A\u5BC6\u94A5\u5B58\u50A8\u4E2D\u3002").addText((text) => {
       text.inputEl.type = "password";
       text.setPlaceholder("Jwt-Token").onChange((value) => {
         manualTokenDraft = value.trim();
@@ -1109,7 +1444,7 @@ var MubuSyncSettingTab = class extends import_obsidian4.PluginSettingTab {
       this.display();
     })).addButton((button) => button.setButtonText("\u9A8C\u8BC1").onClick(() => void this.plugin.verifySavedToken())).addButton((button) => button.setButtonText("\u6E05\u9664").onClick(async () => {
       await this.plugin.clearLogin();
-      new import_obsidian4.Notice("\u5E55\u5E03\u767B\u5F55\u51ED\u8BC1\u548C\u767B\u5F55\u4F1A\u8BDD\u5DF2\u6E05\u9664");
+      new import_obsidian4.Notice(import_obsidian4.Platform.isDesktopApp ? "\u5E55\u5E03\u767B\u5F55\u51ED\u8BC1\u548C\u767B\u5F55\u4F1A\u8BDD\u5DF2\u6E05\u9664" : "\u672C\u673A\u5E55\u5E03\u767B\u5F55\u51ED\u8BC1\u5DF2\u6E05\u9664");
       this.display();
     }));
     new import_obsidian4.Setting(containerEl).setName("\u540C\u6B65\u76EE\u5F55").setDesc("\u5E55\u5E03\u6587\u6863\u5199\u5165\u7684 Obsidian \u4ED3\u5E93\u76EE\u5F55").addText((text) => text.setPlaceholder("Mubu").setValue(this.plugin.settings.syncFolder).onChange(async (value) => {
@@ -1120,7 +1455,7 @@ var MubuSyncSettingTab = class extends import_obsidian4.PluginSettingTab {
       this.plugin.settings.autoSyncOnStartup = value;
       await this.plugin.saveSettings();
     }));
-    new import_obsidian4.Setting(containerEl).setName("\u81EA\u52A8\u540C\u6B65\u95F4\u9694").setDesc("\u4EC5\u5728 Obsidian \u684C\u9762\u7248\u8FD0\u884C\u671F\u95F4\u751F\u6548").addDropdown((dropdown) => dropdown.addOption("0", "\u5173\u95ED").addOption("15", "\u6BCF 15 \u5206\u949F").addOption("30", "\u6BCF 30 \u5206\u949F").addOption("60", "\u6BCF\u5C0F\u65F6").addOption("180", "\u6BCF 3 \u5C0F\u65F6").addOption("360", "\u6BCF 6 \u5C0F\u65F6").setValue(String(this.plugin.settings.autoSyncIntervalMinutes)).onChange(async (value) => {
+    new import_obsidian4.Setting(containerEl).setName("\u81EA\u52A8\u540C\u6B65\u95F4\u9694").setDesc("Obsidian \u8FD0\u884C\u65F6\u6309\u95F4\u9694\u540C\u6B65\uFF1B\u624B\u673A\u8BF7\u4FDD\u6301\u5E94\u7528\u5728\u524D\u53F0").addDropdown((dropdown) => dropdown.addOption("0", "\u5173\u95ED").addOption("15", "\u6BCF 15 \u5206\u949F").addOption("30", "\u6BCF 30 \u5206\u949F").addOption("60", "\u6BCF\u5C0F\u65F6").addOption("180", "\u6BCF 3 \u5C0F\u65F6").addOption("360", "\u6BCF 6 \u5C0F\u65F6").setValue(String(this.plugin.settings.autoSyncIntervalMinutes)).onChange(async (value) => {
       this.plugin.settings.autoSyncIntervalMinutes = Number(value);
       await this.plugin.saveSettings();
       this.plugin.restartInterval();
@@ -1166,3 +1501,8 @@ function formatSyncResult(result) {
 function errorMessage2(error) {
   return error instanceof Error ? error.message : String(error);
 }
+/*! Bundled license information:
+
+@noble/hashes/utils.js:
+  (*! noble-hashes - MIT License (c) 2022 Paul Miller (paulmillr.com) *)
+*/

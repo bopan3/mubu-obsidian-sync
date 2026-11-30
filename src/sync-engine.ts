@@ -1,4 +1,5 @@
-import { createHash } from "crypto";
+import { sha256 } from "@noble/hashes/sha2.js";
+import { bytesToHex } from "@noble/hashes/utils.js";
 import { App, normalizePath, TFile, TFolder } from "obsidian";
 import { MubuApiError, MubuClient, sanitizePathPart } from "./mubu-api";
 import { createInitialFile, renderMubuDocument, replaceManagedBlock } from "./markdown";
@@ -252,7 +253,7 @@ function withIdSuffix(path: string, documentId: string): string {
 }
 
 function hashDefinition(definition: unknown): string {
-  return createHash("sha256").update(JSON.stringify(definition)).digest("hex");
+  return bytesToHex(sha256(new TextEncoder().encode(JSON.stringify(definition))));
 }
 
 function normalizeSyncRoot(value: string): string {

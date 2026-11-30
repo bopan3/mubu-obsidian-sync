@@ -1,9 +1,9 @@
 {
   "id": "mubu-sync",
   "name": "Mubu Sync",
-  "version": "0.1.9",
+  "version": "0.2.0",
   "minAppVersion": "1.11.4",
   "description": "One-way sync Mubu documents into your vault.",
   "author": "Pebble",
-  "isDesktopOnly": true
+  "isDesktopOnly": false
 }

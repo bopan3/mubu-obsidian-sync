@@ -43,11 +43,13 @@ export default class MubuSyncPlugin extends Plugin {
       callback: () => void this.runSync()
     });
 
-    this.addCommand({
-      id: "login",
-      name: "登录幕布",
-      callback: () => void this.login()
-    });
+    if (Platform.isDesktopApp) {
+      this.addCommand({
+        id: "login",
+        name: "登录幕布",
+        callback: () => void this.login()
+      });
+    }
 
     this.addCommand({
       id: "force-resync",
@@ -100,7 +102,7 @@ export default class MubuSyncPlugin extends Plugin {
     }
     const jwtToken = this.getJwtToken();
     if (!jwtToken) {
-      new Notice("请先在 Mubu Sync 设置中登录幕布");
+      new Notice(Platform.isDesktopApp ? "请先在 Mubu Sync 设置中登录幕布" : "请先在 Mubu Sync 设置中保存幕布 Jwt-Token");
       return;
     }
 
@@ -119,7 +121,7 @@ export default class MubuSyncPlugin extends Plugin {
     } catch (error) {
       console.error("[Mubu Sync] Sync failed", error);
       if (error instanceof MubuApiError && error.isAuthenticationError) {
-        new Notice("幕布登录已失效，请在插件设置中重新登录", 8_000);
+        new Notice(Platform.isDesktopApp ? "幕布登录已失效，请在插件设置中重新登录" : "幕布登录已失效，请在插件设置中更新手动 Token", 8_000);
       } else {
         new Notice(`幕布同步失败：${errorMessage(error)}`, 8_000);
       }
@@ -223,7 +225,7 @@ class MubuSyncSettingTab extends PluginSettingTab {
       text: connected ? "● 已保存幕布登录凭证" : "○ 尚未登录幕布"
     });
 
-    if (Platform.isDesktop) {
+    if (Platform.isDesktopApp) {
       new Setting(containerEl)
         .setName("登录幕布")
         .setDesc("打开独立的幕布登录窗口，登录成功后自动获取凭证")
@@ -236,7 +238,7 @@ class MubuSyncSettingTab extends PluginSettingTab {
     let manualTokenDraft = "";
     new Setting(containerEl)
       .setName("手动 Token")
-      .setDesc("自动登录不可用时，可手动填写 Jwt-Token；凭证由 Obsidian SecretStorage 保存")
+      .setDesc(Platform.isDesktopApp ? "自动登录不可用时，可手动填写 Jwt-Token；凭证由 Obsidian SecretStorage 保存" : "粘贴你自己的幕布 Jwt-Token，点「保存」后可点「验证」，再点「立即同步」。凭证保存在本机密钥存储中。")
       .addText(text => {
         text.inputEl.type = "password";
         text
@@ -265,7 +267,7 @@ class MubuSyncSettingTab extends PluginSettingTab {
         .setButtonText("清除")
         .onClick(async () => {
           await this.plugin.clearLogin();
-          new Notice("幕布登录凭证和登录会话已清除");
+          new Notice(Platform.isDesktopApp ? "幕布登录凭证和登录会话已清除" : "本机幕布登录凭证已清除");
           this.display();
         }));
 
@@ -292,7 +294,7 @@ class MubuSyncSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName("自动同步间隔")
-      .setDesc("仅在 Obsidian 桌面版运行期间生效")
+      .setDesc("Obsidian 运行时按间隔同步；手机请保持应用在前台")
       .addDropdown(dropdown => dropdown
         .addOption("0", "关闭")
         .addOption("15", "每 15 分钟")

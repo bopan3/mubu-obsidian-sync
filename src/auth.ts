@@ -72,13 +72,14 @@ type VerifyToken = (token: string) => Promise<void>;
  * its own persistent cookie store and must be cleared on sign-out/re-login.
  */
 export async function clearMubuLoginSession(): Promise<void> {
+  if (!Platform.isDesktopApp) return;
   const session = resolveSession();
   if (!session) return;
   await clearMubuSessionData(session);
 }
 
 export async function loginToMubu(verifyToken: VerifyToken): Promise<string | null> {
-  if (!Platform.isDesktop) {
+  if (!Platform.isDesktopApp) {
     throw new Error("幕布自动登录目前仅支持 Obsidian 桌面版");
   }
 

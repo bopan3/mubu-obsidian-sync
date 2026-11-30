@@ -4,7 +4,7 @@
 
 <a id="english"></a>
 
-Mubu Sync is a desktop plugin that creates a reliable, one-way copy of your Mubu documents in your vault. It is designed for people who use Mubu for outlining and want durable, editable Markdown files for long-term knowledge management.
+Mubu Sync copies Mubu outlines into your Obsidian vault as Markdown on desktop, iOS and Android.
 
 > [!IMPORTANT]
 > This is an independent community project. It is not affiliated with, endorsed by, or supported by Mubu. It uses Mubu's web interfaces, which may change without notice.
@@ -20,7 +20,7 @@ Mubu Sync is a desktop plugin that creates a reliable, one-way copy of your Mubu
 
 ## Requirements
 
-- Desktop app version 1.11.4 or later.
+- Obsidian 1.11.4 or later.
 - A Mubu account that can sign in normally.
 - Network access to Mubu while synchronizing.
 
@@ -35,18 +35,18 @@ When the plugin is available in the Community directory, open **Settings → Com
 1. Download `main.js`, `manifest.json`, and `styles.css` from the latest [GitHub Release](https://github.com/bopan3/mubu-obsidian-sync/releases).
 2. Create the folder `<vault>/.obsidian/plugins/mubu-sync/`.
 3. Copy those three files into the folder.
-4. Restart the desktop app and enable **Mubu Sync** in **Community plugins**.
+4. Restart Obsidian and enable **Mubu Sync** in **Community plugins**.
 
 ## Quick start
 
 1. Open **Settings → Mubu Sync**.
-2. Select **Sign in to Mubu** and complete the sign-in window.
+2. On desktop, select **Sign in to Mubu**. On mobile, paste your own Mubu `Jwt-Token` into **手动 Token**, then tap **保存** (Save) and **验证** (Verify). To obtain it, sign in to mubu.com in a desktop browser and find `Jwt-Token` in its developer tools under Storage → Cookies. Transfer only its value privately to your device. Repeat when it expires.
 3. Choose a destination folder and your preferred sync schedule.
 4. Select **Sync now**.
 
 The first sync imports your available Mubu documents. Later syncs update only documents whose remote content has changed.
 
-If the Mubu session expires, the sign-in window stays open and asks you to sign in again. The **Clear** action removes both the saved token and the plugin's dedicated Mubu browser session, which is useful when starting over.
+**Clear** removes the saved token from this device. On desktop it also clears the plugin's Mubu browser session.
 
 ## How synced files work
 
@@ -74,11 +74,11 @@ Mubu Sync connects directly from your device to the following Mubu services:
 - `https://api2.mubu.com` — reads folders, document lists, and document content.
 - `https://document-image.mubu.com` — displays images referenced by synced documents.
 
-The plugin has no telemetry, analytics, advertising, or proxy server. Your Mubu token is stored using the desktop app's secure secret storage and is not written to the plugin settings file. Document content and credentials are not sent to the plugin author.
+The plugin has no telemetry, analytics, advertising, or proxy server. Your Mubu token is saved in Obsidian SecretStorage on your device. Document content and credentials are not sent to the plugin author.
 
 ## Limitations
 
-- Desktop only; mobile is not supported.
+- Keep Obsidian in the foreground during mobile sync. The sync timer can pause when your phone locks or you switch apps.
 - Sync is one-way. Local edits inside the managed section are replaced by the next sync.
 - The plugin fetches the full Mubu document index before determining which local files need writing.
 - Images remain remote URLs rather than downloaded attachments.
@@ -106,7 +106,7 @@ Released under the [MIT License](LICENSE). The Mubu API shape was researched wit
 
 [English](#english) · [简体中文](#简体中文)
 
-Mubu Sync 是一款桌面端社区插件，用于将幕布文档单向、稳定地同步为本地 Markdown 文件。它适合在幕布中梳理大纲、并希望在本地长期保存和编辑文档的用户。
+Mubu Sync 可在 Obsidian 桌面端、iOS 和 Android 上，将幕布大纲单向同步为本地 Markdown 文件。
 
 > [!IMPORTANT]
 > 本项目为独立社区项目，与幕布及其运营方不存在隶属、授权或合作关系。插件使用幕布网页接口；若接口变更，功能可能受影响。
@@ -122,7 +122,7 @@ Mubu Sync 是一款桌面端社区插件，用于将幕布文档单向、稳定�
 
 ## 使用要求
 
-- 桌面端版本 1.11.4 或更高。
+- Obsidian 1.11.4 或更高版本。
 - 可正常登录的幕布账号。
 - 同步时可访问幕布服务的网络连接。
 
@@ -137,18 +137,18 @@ Mubu Sync 是一款桌面端社区插件，用于将幕布文档单向、稳定�
 1. 从最新的 [GitHub Release](https://github.com/bopan3/mubu-obsidian-sync/releases) 下载 `main.js`、`manifest.json` 和 `styles.css`。
 2. 创建 `<vault>/.obsidian/plugins/mubu-sync/` 文件夹。
 3. 将上述三个文件复制到该文件夹。
-4. 重启桌面端应用，并在 **第三方插件** 中启用 **Mubu Sync**。
+4. 重启 Obsidian，并在 **第三方插件** 中启用 **Mubu Sync**。
 
 ## 快速开始
 
 1. 打开 **设置 → Mubu Sync**。
-2. 点击 **登录幕布**，并在弹出的窗口中完成登录。
+2. 电脑上点击 **登录幕布**。手机上将本人幕布账号的 `Jwt-Token` 粘贴到 **手动 Token**，点 **保存 → 验证**。可在电脑浏览器登录 mubu.com 后，在开发者工具的「存储（或应用）→ Cookies」中找到 `Jwt-Token`，将它的值私下传到自己的手机。过期后按同样步骤更新。
 3. 设置同步目标文件夹和同步频率。
 4. 点击 **立即同步**。
 
 首次同步会导入可访问的幕布文档；之后仅更新远端内容发生变化的文档。
 
-如果幕布登录会话过期，登录窗口会保留并提示重新登录。点击 **清除** 会同时删除已保存的 Token 和插件专用的幕布登录会话，便于重新开始。
+点击 **清除** 会删除本机保存的 Token。在桌面端也会清除插件专用的幕布登录会话。
 
 ## 同步文件与本地补充
 
@@ -176,11 +176,11 @@ Mubu Sync 是一款桌面端社区插件，用于将幕布文档单向、稳定�
 - `https://api2.mubu.com`：读取文件夹、文档列表和文档内容。
 - `https://document-image.mubu.com`：显示同步文档引用的图片。
 
-插件不包含遥测、分析统计、广告或第三方中转服务。幕布登录凭证使用桌面端应用的安全密钥存储保存，不会写入插件设置文件；文档内容和凭证不会发送给插件作者。
+插件不包含遥测、分析统计、广告或第三方中转服务。幕布登录凭证保存在本机的 Obsidian SecretStorage 中。文档内容和凭证不会发送给插件作者。
 
 ## 已知限制
 
-- 仅支持桌面端，暂不支持移动端。
+- 手机上同步时请保持 Obsidian 在前台。锁屏或切换应用后，系统可能暂停定时同步。
 - 同步为单向同步：受管理区域中的本地修改会在下次同步时被远端内容替换。
 - 插件会先读取完整的幕布文档索引，再决定哪些本地文件需要写入。
 - 图片会以远程 URL 形式保留，不会自动下载为本地附件。

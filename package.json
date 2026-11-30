@@ -1,6 +1,6 @@
 {
   "name": "mubu-obsidian-sync",
-  "version": "0.1.9",
+  "version": "0.2.0",
   "description": "One-way sync from Mubu to Obsidian",
   "author": "Pebble",
   "main": "main.js",
@@ -17,6 +17,9 @@
     "sync"
   ],
   "license": "MIT",
+  "dependencies": {
+    "@noble/hashes": "2.0.1"
+  },
   "devDependencies": {
     "@codemirror/state": "6.5.0",
     "@codemirror/view": "6.38.6",
